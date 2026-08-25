@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VHS Effect</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0A0D;
+    --panel:#131318;
+    --line:#26262E;
+    --text:#EDEDF2;
+    --dim:#84848F;
+    --accent:#FF3E7F;
+    --accent2:#3EE8FF;
+    --warn:#E5484D;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Space Grotesk', sans-serif;
+    padding:28px 16px 60px;
+  }
+  .wrap{
+    max-width:1000px;
+    margin:0 auto;
+  }
+  h1{
+    font-size:22px;
+    font-weight:700;
+    margin:0 0 4px;
+  }
+  .sub{
+    color:var(--dim);
+    font-size:13px;
+    margin-bottom:22px;
+  }
+
+  .layout{
+    display:grid;
+    grid-template-columns:1fr 300px;
+    gap:22px;
+  }
+
+  .stage{
+    background:#000;
+    border:1px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+    position:relative;
+    aspect-ratio:4/3;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .stage canvas{
+    max-width:100%;
+    max-height:100%;
+    display:block;
+  }
+
+  .drop-msg{
+    color:var(--dim);
+    font-size:13px;
+    text-align:center;
+    padding:20px;
+    max-width:280px;
+    line-height:1.7;
+  }
+  .upload-btn{
+    margin-top:14px;
+    font-family:'Space Grotesk', sans-serif;
+    font-size:13px;
+    font-weight:600;
+    background:transparent;
+    border:1px solid var(--accent);
+    color:var(--accent);
+    padding:10px 18px;
+    border-radius:6px;
+    cursor:pointer;
+  }
+  .upload-btn:hover{ background:rgba(255,62,127,0.1); }
+  input[type=file]{ display:none; }
+
+  .rec-badge{
+    position:absolute;
+    top:14px;
+    left:16px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-family:'VT323', monospace;
+    font-size:20px;
+    color:#fff;
+    text-shadow:0 0 6px rgba(0,0,0,0.8);
+    opacity:0;
+    pointer-events:none;
+  }
+  .rec-badge.show{ opacity:1; }
+  .rec-dot{
+    width:9px; height:9px;
+    border-radius:50%;
+    background:var(--warn);
+  }
+  .timecode{
+    position:absolute;
+    bottom:14px;
+    right:16px;
+    font-family:'VT323', monospace;
+    font-size:20px;
+    color:#fff;
+    text-shadow:0 0 6px rgba(0,0,0,0.8);
+    opacity:0;
+    pointer-events:none;
+  }
+  .timecode.show{ opacity:1; }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:18px;
+    display:grid;
+    gap:16px;
+    align-content:start;
+  }
+  .panel-title{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--dim);
+    margin-bottom:-4px;
+  }
+
+  .ctrl{ display:grid; gap:6px; }
+  .ctrl-head{
+    display:flex;
+    justify-content:space-between;
+    font-size:12.5px;
+  }
+  .ctrl-head .val{ color:var(--accent2); font-family:'VT323', monospace; font-size:15px; }
+  input[type=range]{
+    -webkit-appearance:none;
+    width:100%;
+    height:4px;
+    background:var(--line);
+    border-radius:2px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:14px;height:14px;
+    background:var(--accent);
+    border-radius:50%;
+    cursor:pointer;
+    margin-top:-5px;
+  }
+
+  .toggle-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:12.5px;
+  }
+  .switch{
+    width:36px; height:20px;
+    background:var(--line);
+    border-radius:10px;
+    position:relative;
+    cursor:pointer;
+    flex-shrink:0;
+  }
+  .switch.on{ background:var(--accent); }
+  .switch::after{
+    content:"";
+    position:absolute;
+    top:2px; left:2px;
+    width:16px;height:16px;
+    background:#fff;
+    border-radius:50%;
+    transition:transform 0.15s;
+  }
+  .switch.on::after{ transform:translateX(16px); }
+
+  .preset-row{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+  }
+  .preset-btn{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:11.5px;
+    padding:7px 11px;
+    border-radius:5px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--dim);
+    cursor:pointer;
+  }
+  .preset-btn:hover{ border-color:var(--accent); color:var(--accent); }
+
+  .download-row{
+    display:flex;
+    gap:8px;
+    margin-top:4px;
+  }
+  .dl-btn{
+    flex:1;
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:13px;
+    padding:11px;
+    border-radius:6px;
+    border:1px solid var(--accent);
+    background:var(--accent);
+    color:#0A0A0D;
+    cursor:pointer;
+  }
+  .dl-btn:hover{ opacity:0.9; }
+  .dl-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+  .swap-btn{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:12.5px;
+    padding:11px 14px;
+    border-radius:6px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--text);
+    cursor:pointer;
+  }
+  .swap-btn:hover{ border-color:var(--dim); }
+
+  .footer-note{
+    text-align:center;
+    margin-top:24px;
+    font-size:11px;
+    color:var(--dim);
+  }
+
+  @media (max-width:760px){
+    .layout{ grid-template-columns:1fr; }
+  }
+
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>VHS Effect</h1>
+  <div class="sub">Upload a photo, dial in grain, chromatic aberration, and scanlines.</div>
+
+  <div class="layout">
+    <div class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+      <div class="rec-badge" id="recBadge"><span class="rec-dot"></span>REC</div>
+      <div class="timecode" id="timecode">00:00:00:00</div>
+      <div class="drop-msg" id="dropMsg">
+        Upload a photo to apply the effect.<br>Nothing leaves your browser.
+        <div>
+          <button class="upload-btn" id="uploadBtn">Choose photo</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Presets</div>
+      <div class="preset-row" id="presetRow">
+        <button class="preset-btn" data-preset="subtle">Subtle</button>
+        <button class="preset-btn" data-preset="camcorder">Camcorder</button>
+        <button class="preset-btn" data-preset="degraded">Degraded tape</button>
+        <button class="preset-btn" data-preset="horror">Found footage</button>
+      </div>
+
+      <div class="panel-title">Grain</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Amount</span><span class="val" id="grainVal">35</span></div>
+        <input type="range" id="grainSlider" min="0" max="100" value="35">
+      </div>
+
+      <div class="panel-title">Chromatic aberration</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Shift</span><span class="val" id="chromaVal">4</span></div>
+        <input type="range" id="chromaSlider" min="0" max="20" value="4">
+      </div>
+
+      <div class="panel-title">Scanlines</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Intensity</span><span class="val" id="scanVal">40</span></div>
+        <input type="range" id="scanSlider" min="0" max="100" value="40">
+      </div>
+
+      <div class="panel-title">Tracking distortion</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Amount</span><span class="val" id="trackVal">15</span></div>
+        <input type="range" id="trackSlider" min="0" max="100" value="15">
+      </div>
+
+      <div class="panel-title">Color</div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Saturation</span><span class="val" id="satVal">80</span></div>
+        <input type="range" id="satSlider" min="0" max="150" value="80">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span>Vignette</span><span class="val" id="vigVal">50</span></div>
+        <input type="range" id="vigSlider" min="0" max="100" value="50">
+      </div>
+
+      <div class="panel-title">Overlay</div>
+      <div class="toggle-row">
+        <span>REC badge + timecode</span>
+        <div class="switch" id="hudSwitch"></div>
+      </div>
+
+      <div class="download-row">
+        <button class="swap-btn" id="changeBtn">Change photo</button>
+        <button class="dl-btn" id="dlBtn" disabled>Save image</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">Made by Avery Beuth</div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*">
+
+<script>
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const dropMsg = document.getElementById('dropMsg');
+  const uploadBtn = document.getElementById('uploadBtn');
+  const changeBtn = document.getElementById('changeBtn');
+  const fileInput = document.getElementById('fileInput');
+  const dlBtn = document.getElementById('dlBtn');
+  const recBadge = document.getElementById('recBadge');
+  const timecode = document.getElementById('timecode');
+  const hudSwitch = document.getElementById('hudSwitch');
+
+  const grainSlider = document.getElementById('grainSlider');
+  const chromaSlider = document.getElementById('chromaSlider');
+  const scanSlider = document.getElementById('scanSlider');
+  const trackSlider = document.getElementById('trackSlider');
+  const satSlider = document.getElementById('satSlider');
+  const vigSlider = document.getElementById('vigSlider');
+
+  const grainVal = document.getElementById('grainVal');
+  const chromaVal = document.getElementById('chromaVal');
+  const scanVal = document.getElementById('scanVal');
+  const trackVal = document.getElementById('trackVal');
+  const satVal = document.getElementById('satVal');
+  const vigVal = document.getElementById('vigVal');
+
+  let sourceImg = null;
+  let showHud = false;
+  let animId = null;
+  let frameCount = 0;
+
+  const offCanvas = document.createElement('canvas');
+  const offCtx = offCanvas.getContext('2d', { willReadFrequently:true });
+
+  uploadBtn.addEventListener('click', ()=> fileInput.click());
+  changeBtn.addEventListener('click', ()=> fileInput.click());
+
+  fileInput.addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      const img = new Image();
+      img.onload = ()=>{
+        sourceImg = img;
+        dropMsg.style.display = 'none';
+        dlBtn.disabled = false;
+        setupCanvas();
+        startLoop();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function setupCanvas(){
+    const maxW = 900, maxH = 675;
+    let w = sourceImg.width, h = sourceImg.height;
+    const scale = Math.min(maxW/w, maxH/h, 1);
+    w = Math.round(w*scale);
+    h = Math.round(h*scale);
+    canvas.width = w;
+    canvas.height = h;
+    offCanvas.width = w;
+    offCanvas.height = h;
+  }
+
+  [grainSlider, chromaSlider, scanSlider, trackSlider, satSlider, vigSlider].forEach(s=>{
+    s.addEventListener('input', updateLabels);
+  });
+
+  function updateLabels(){
+    grainVal.textContent = grainSlider.value;
+    chromaVal.textContent = chromaSlider.value;
+    scanVal.textContent = scanSlider.value;
+    trackVal.textContent = trackSlider.value;
+    satVal.textContent = satSlider.value;
+    vigVal.textContent = vigSlider.value;
+  }
+  updateLabels();
+
+  hudSwitch.addEventListener('click', ()=>{
+    showHud = !showHud;
+    hudSwitch.classList.toggle('on', showHud);
+    recBadge.classList.toggle('show', showHud);
+    timecode.classList.toggle('show', showHud);
+  });
+
+  const PRESETS = {
+    subtle:    { grain:15, chroma:2, scan:20, track:5,  sat:100, vig:25 },
+    camcorder: { grain:35, chroma:4, scan:40, track:15, sat:80,  vig:50 },
+    degraded:  { grain:60, chroma:9, scan:65, track:40, sat:60,  vig:65 },
+    horror:    { grain:75, chroma:12,scan:80, track:55, sat:45,  vig:80 },
+  };
+
+  document.getElementById('presetRow').querySelectorAll('.preset-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const p = PRESETS[btn.dataset.preset];
+      grainSlider.value = p.grain;
+      chromaSlider.value = p.chroma;
+      scanSlider.value = p.scan;
+      trackSlider.value = p.track;
+      satSlider.value = p.sat;
+      vigSlider.value = p.vig;
+      updateLabels();
+    });
+  });
+
+  function fmtTimecode(frame){
+    const fps = 30;
+    const totalSec = Math.floor(frame/fps);
+    const hh = String(Math.floor(totalSec/3600)).padStart(2,'0');
+    const mm = String(Math.floor((totalSec%3600)/60)).padStart(2,'0');
+    const ss = String(totalSec%60).padStart(2,'0');
+    const ff = String(frame%fps).padStart(2,'0');
+    return `${hh}:${mm}:${ss}:${ff}`;
+  }
+
+  function startLoop(){
+    if(animId) cancelAnimationFrame(animId);
+    function loop(){
+      renderFrame();
+      frameCount++;
+      if(showHud) timecode.textContent = fmtTimecode(frameCount);
+      animId = requestAnimationFrame(loop);
+    }
+    loop();
+  }
+
+  function renderFrame(){
+    if(!sourceImg) return;
+    const w = canvas.width, h = canvas.height;
+
+    const grain = parseInt(grainSlider.value,10);
+    const chroma = parseInt(chromaSlider.value,10);
+    const scan = parseInt(scanSlider.value,10);
+    const track = parseInt(trackSlider.value,10);
+    const sat = parseInt(satSlider.value,10);
+    const vig = parseInt(vigSlider.value,10);
+
+    offCtx.filter = `saturate(${sat}%)`;
+    offCtx.drawImage(sourceImg, 0, 0, w, h);
+    offCtx.filter = 'none';
+
+    ctx.clearRect(0,0,w,h);
+
+    if(chroma > 0){
+      drawChannelShift(w, h, chroma);
+    } else {
+      ctx.drawImage(offCanvas, 0, 0);
+    }
+
+    if(track > 0){
+      applyTracking(w, h, track);
+    }
+
+    if(grain > 0){
+      applyGrain(w, h, grain);
+    }
+
+    if(scan > 0){
+      applyScanlines(w, h, scan);
+    }
+
+    if(vig > 0){
+      applyVignette(w, h, vig);
+    }
+  }
+
+  function drawChannelShift(w, h, chroma){
+    const imgData = offCtx.getImageData(0,0,w,h);
+    const out = ctx.createImageData(w,h);
+    const src = imgData.data;
+    const dst = out.data;
+    const shift = Math.round(chroma);
+
+    for(let y=0; y<h; y++){
+      for(let x=0; x<w; x++){
+        const i = (y*w+x)*4;
+        const rx = Math.min(w-1, Math.max(0, x+shift));
+        const bx = Math.min(w-1, Math.max(0, x-shift));
+        const ri = (y*w+rx)*4;
+        const bi = (y*w+bx)*4;
+        dst[i]   = src[ri];
+        dst[i+1] = src[i+1];
+        dst[i+2] = src[bi+2];
+        dst[i+3] = 255;
+      }
+    }
+    ctx.putImageData(out, 0, 0);
+  }
+
+  function applyTracking(w, h, amount){
+    const strength = amount/100;
+    const bandCount = 2 + Math.floor(strength*4);
+    for(let b=0; b<bandCount; b++){
+      if(Math.random() > strength*0.9) continue;
+      const y = Math.floor(Math.random()*h);
+      const bandH = 2 + Math.floor(Math.random()*8*strength);
+      const shift = (Math.random()-0.5) * 40 * strength;
+      const slice = ctx.getImageData(0, y, w, Math.min(bandH, h-y));
+      ctx.putImageData(slice, shift, y);
+    }
+    if(Math.random() < strength*0.3){
+      ctx.fillStyle = `rgba(255,255,255,${0.05 + Math.random()*0.1*strength})`;
+      const y = Math.floor(Math.random()*h);
+      ctx.fillRect(0, y, w, 1 + Math.floor(Math.random()*3));
+    }
+  }
+
+  function applyGrain(w, h, amount){
+    const intensity = amount/100;
+    const imgData = ctx.getImageData(0,0,w,h);
+    const d = imgData.data;
+    for(let i=0; i<d.length; i+=4){
+      const noise = (Math.random()-0.5) * 255 * intensity * 0.5;
+      d[i]   = clamp(d[i] + noise);
+      d[i+1] = clamp(d[i+1] + noise);
+      d[i+2] = clamp(d[i+2] + noise);
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  function clamp(v){ return v<0?0 : v>255?255 : v; }
+
+  function applyScanlines(w, h, amount){
+    const intensity = amount/100;
+    ctx.save();
+    ctx.globalAlpha = intensity * 0.5;
+    ctx.fillStyle = '#000';
+    for(let y=0; y<h; y+=2){
+      ctx.fillRect(0, y, w, 1);
+    }
+    ctx.restore();
+  }
+
+  function applyVignette(w, h, amount){
+    const intensity = amount/100;
+    const grad = ctx.createRadialGradient(w/2,h/2, h*0.3, w/2,h/2, h*0.75);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, `rgba(0,0,0,${intensity*0.75})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,w,h);
+  }
+
+  dlBtn.addEventListener('click', ()=>{
+    const link = document.createElement('a');
+    link.download = 'vhs-effect-' + Date.now() + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+</script>
+
+</body>
+</html>
